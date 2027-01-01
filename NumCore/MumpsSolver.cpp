@@ -27,6 +27,10 @@ SOFTWARE.*/
 #include <vector>
 #include <algorithm>
 #include <cstdio>
+#include <mutex>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 #ifdef HAVE_MUMPS
 #include <dmumps_c.h>
 #endif
@@ -46,13 +50,34 @@ public:
 	bool	analysed = false;
 	bool	factored = false;
 	bool	saidLoose = false;
+	int		threads = 0;			// how many the analysis was made for
 	std::vector<MUMPS_INT>	row, col;	// 1-based, one pair for each value
 
 	// MUMPS numbers its controls from 1
 	MUMPS_INT& icntl(int i) { return id.icntl[i - 1]; }
 	int info(int i) const { return id.infog[i - 1]; }
 
-	bool run(int job) { id.job = job; dmumps_c(&id); return info(1) >= 0; }
+	// A material may hold a model of its own in every element, and those are solved from
+	// inside FEBio's loop over the elements, several at once. MUMPS's instances share
+	// some of its memory, so they take turns.
+	bool run(int job)
+	{
+		static std::mutex turn;
+		std::lock_guard<std::mutex> lock(turn);
+		id.job = job;
+		dmumps_c(&id);
+		return info(1) >= 0;
+	}
+
+	// The threads MUMPS will get: inside such a loop only the one that calls it.
+	static int threadsHere()
+	{
+#ifdef _OPENMP
+		return omp_in_parallel() ? 1 : omp_get_max_threads();
+#else
+		return 1;
+#endif
+	}
 
 	void stop()
 	{
@@ -166,9 +191,16 @@ bool MumpsSolver::Factor()
 	m->factored = false;
 
 	// The analysis looks at the values too, so it waits for the first ones, and
-	// then serves every factorization of the same pattern.
-	if (!m->analysed)
+	// then serves every factorization of the same pattern, by as many threads. A MUMPS
+	// with OpenMP divides the work among the threads it counts here, and would wait for
+	// ever for any that do not come.
+	const int threads = Impl::threadsHere();
+	if (!m->analysed || threads != m->threads)
 	{
+		m->threads = threads;
+		m->analysed = false;
+		m->icntl(16) = threads;
+		m->icntl(48) = (threads > 1 ? 1 : 0);
 		if (!m->run(1))
 		{
 			fprintf(stderr, "\nERROR during symbolic factorization: MUMPS error %d, %d\n", m->info(1), m->info(2));
@@ -219,6 +251,7 @@ bool MumpsSolver::BackSolve(double* x, double* b)
 	if (!m->factored) return false;
 
 	if (x != b) std::copy(b, b + n, x);
+	m->icntl(48) = (m->threads > 1 && Impl::threadsHere() == m->threads ? 1 : 0);
 	m->id.nrhs = 1;
 	m->id.lrhs = n;
 	m->id.rhs = x;
