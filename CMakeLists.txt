@@ -109,6 +109,15 @@ if(USE_SUPERLU_MT)
 	endif()
 endif()
 
+if(USE_MUMPS)
+	if(NOT EXISTS ${MUMPS_LIB})
+		message(SEND_ERROR "Could not find MUMPS library. Check MUMPS_LIB.")
+	endif()
+	if(NOT EXISTS ${MUMPS_INC}/dmumps_c.h)
+		message(SEND_ERROR "Could not find dmumps_c.h. Check MUMPS_INC.")
+	endif()
+endif()
+
 if(USE_MMG)
 	if(NOT EXISTS ${MMG_LIB})
 		message(SEND_ERROR "Could not find MMG library. Check MMG_LIB.")
@@ -330,6 +339,13 @@ if(USE_SUPERLU_MT)
     target_link_libraries(numcore PRIVATE ${SUPERLU_MT_LIB})
 endif()
 
+# Link MUMPS
+if(USE_MUMPS)
+    target_include_directories(numcore PRIVATE ${MUMPS_INC})
+    target_compile_definitions(numcore PRIVATE HAVE_MUMPS)
+    target_link_libraries(numcore PRIVATE ${MUMPS_LIB} ${MUMPS_EXTRA_LIBS})
+endif()
+
 # Link MKL
 if(USE_MKL)
     target_include_directories(numcore PRIVATE ${MKL_INC} ${OpenMP_C_LIBRARIES})
@@ -360,6 +376,7 @@ if(USE_MKL)
 else()
     # If not using MKL, we still need OpenMP from the system.
     if(${OpenMP_C_FOUND})
+        target_link_libraries(fecore PUBLIC ${OpenMP_C_LIBRARIES})
         target_link_libraries(numcore PRIVATE ${OpenMP_C_LIBRARIES})
         target_link_libraries(febioopt PRIVATE ${OpenMP_C_LIBRARIES})
     endif()
