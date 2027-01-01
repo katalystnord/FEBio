@@ -275,10 +275,10 @@ endif()
 # MUMPS, the sequential build (without MPI): the open direct solver where MKL is not used
 find_path(MUMPS_INC dmumps_c.h PATH_SUFFIXES "include" "mumps_seq" "mumps-seq-shared"
     DOC "MUMPS include directory")
-find_library(MUMPS_LIB NAMES dmumps_seq dmumps
+find_library(MUMPS_LIB NAMES dmumps_seq
     DOC "MUMPS library, double precision, sequential")
 set(MUMPS_EXTRA_LIBS "" CACHE STRING "What the MUMPS library needs besides, if linked statically")
-if(MUMPS_INC AND MUMPS_LIB)
+if(MUMPS_INC AND MUMPS_LIB AND NOT USE_MKL)
 	option(USE_MUMPS "Option for using MUMPS" ON)
     mark_as_advanced(MUMPS_INC MUMPS_LIB MUMPS_EXTRA_LIBS)
 else()
