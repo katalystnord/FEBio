@@ -14,9 +14,9 @@ Still MKL's alone: the iterative solvers `fgmres` and `cg`, their preconditioner
 
 ## Checked against FEBio's own records
 
-FEBio's [test suite](https://github.com/febiosoftware/TestSuite), run 2027-01-01 on Linux: 542 of 550 problems
+FEBio's [test suite](https://github.com/febiosoftware/TestSuite), run 2027-01-01 on Linux: 541 of 550 problems
 agree with the recorded answers, to 1e-3 or better, or within twice the spread between FEBio's own records for
-Linux, macOS and Windows. The other eight:
+Linux, macOS and Windows. The other nine:
 
 | Problem | Why |
 |---|---|
@@ -24,6 +24,7 @@ Linux, macOS and Windows. The other eight:
 | op09 | stops at a worse fit; cause not found |
 | ar05 | 0.4 % off; remeshed by MMG 5.8.0, perhaps not the version of the record |
 | dy04 | 0.1 % off; the skyline solver takes the same steps |
+| ma57 | nothing holds the model in z, so it drifts by a different amount each run, and the recorded number includes the drift (by luck within the spread in some runs); with one node held in z the runs repeat |
 | di03, sh18 | the last rounding decides: they finish with some of MUMPS's orderings and not with others |
 
 To repeat it:
